@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon RNG Luck Game (Gen 1–9)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      color: white;
+      text-align: center;
+      padding: 20px;
+    }
+    .card {
+      background: rgba(0,0,0,0.4);
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 420px;
+      margin: 15px auto;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    button {
+      background: #ffcb05;
+      color: #2a2a2a;
+      border: none;
+      padding: 12px 18px;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin: 6px;
+    }
+    button:hover { background: #ffd84d; }
+    .shiny { color: #ffd700; font-weight: bold; }
+    .legendary { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+
+<h1>🎲 Pokémon RNG Luck Game</h1>
+<p>Gen 1–9 | Luck-based rolls</p>
+
+<div class="card">
+  <img id="sprite" width="96" height="96"><br>
+  <h2 id="pokemonName">???</h2>
+  <p id="pokemonGen">Generation: ?</p>
+  <p id="rarity">Rarity: ?</p>
+  <p id="shinyText"></p>
+  <button onclick="rollPokemon()">Roll Pokémon</button>
+</div>
+
+<div class="card">
+  <h3>📊 Collection Progress</h3>
+  <p id="collection">0 / 1025 (0%)</p>
+</div>
+
+<div class="card">
+  <h3>📦 Inventory</h3>
+  <p>Pokémon Collected: <span id="count">0</span></p>
+  <button onclick="viewDex()">View Pokédex</button>
+</div>
+
+<div class="card">
+  <h3>💰 Shop</h3>
+  <p>Coins: <span id="coins">0</span></p>
+  <button onclick="buyLuck()">Buy Luck Upgrade (50 coins)</button>
+</div>
+
+<div class="card">
+  <h3>⏳ Daily Roll</h3>
+  <button onclick="dailyRoll()">Claim Daily Roll</button>
+  <p id="dailyText"></p>
+</div>
+
+<script>
+  let coins = 0;
+  let luckLevel = 0;
+  let inventory = [];
+  let lastDaily = localStorage.getItem("daily") || 0;
+
+  // AUTO-GENERATED FULL POKÉDEX (GEN 1–9)
+// Uses National Dex ranges per generation
+const genRanges = [
+  { gen: 1, start: 1, end: 151 },
+  { gen: 2, start: 152, end: 251 },
+  { gen: 3, start: 252, end: 386 },
+  { gen: 4, start: 387, end: 493 },
+  { gen: 5, start: 494, end: 649 },
+  { gen: 6, start: 650, end: 721 },
+  { gen: 7, start: 722, end: 809 },
+  { gen: 8, start: 810, end: 905 },
+  { gen: 9, start: 906, end: 1025 }
+];
+
+function getRarity(dex) {
+  if (dex >= 144 && dex <= 151) return "Legendary";
+  if (dex >= 243 && dex <= 251) return "Legendary";
+  if (dex >= 377 && dex <= 386) return "Legendary";
+  if (dex >= 480 && dex <= 493) return "Legendary";
+  if (dex >= 638 && dex <= 649) return "Legendary";
+  if (dex >= 716 && dex <= 721) return "Legendary";
+  if (dex >= 785 && dex <= 809) return "Legendary";
+  if (dex >= 888 && dex <= 905) return "Legendary";
+  if (dex >= 1007 && dex <= 1025) return "Legendary";
+  if (dex % 45 === 0) return "Ultra Rare";
+  if (dex % 8 === 0) return "Rare";
+  return "Common";
+}
+
+const pokemonPool = [];
+
+genRanges.forEach(g => {
+  for (let i = g.start; i <= g.end; i++) {
+    pokemonPool.push({
+      dex: i,
+      name: `Pokémon #${i}`,
+      gen: g.gen,
+      rarity: getRarity(i)
+    });
+  }
+});
+
+  function rollPokemon() {
+    let roll = Math.random() + (luckLevel * 0.02);
+    let pool;
+
+    if (roll < 0.6) pool = pokemonPool.filter(p => p.rarity === "Common");
+    else if (roll < 0.85) pool = pokemonPool.filter(p => p.rarity === "Rare");
+    else if (roll < 0.95) pool = pokemonPool.filter(p => p.rarity === "Ultra Rare");
+    else pool = pokemonPool.filter(p => p.rarity === "Legendary");
+
+    if (pool.length === 0) pool = pokemonPool;
+
+    const p = pool[Math.floor(Math.random() * pool.length)];
+    const shiny = Math.random() < 0.02;
+
+    document.getElementById("pokemonName").innerHTML = shiny ? `✨ ${p.name}` : p.name;
+    document.getElementById("pokemonGen").innerText = `Generation: ${p.gen}`;
+    document.getElementById("rarity").innerText = `Rarity: ${p.rarity}`;
+    document.getElementById("shinyText").innerText = shiny ? "SHINY!" : "";
+
+    inventory.push({ ...p, shiny });
+    coins += shiny ? 10 : 2;
+
+    updateUI();
+  }
+
+  function updateUI() {
+  document.getElementById("count").innerText = inventory.length;
+  document.getElementById("coins").innerText = coins;
+}
+
+function updateCollection() {
+  const unique = new Set(inventory.map(p => p.dex));
+  const percent = ((unique.size / 1025) * 100).toFixed(2);
+  document.getElementById("collection").innerText = `${unique.size} / 1025 (${percent}%)`;
+}
+
+  function viewDex() {
+    alert(inventory.map(p => `${p.shiny ? '✨ ' : ''}${p.name} (Gen ${p.gen})`).join("\n") || "Empty Pokédex");
+  }
+
+  function buyLuck() {
+    if (coins >= 50) {
+      coins -= 50;
+      luckLevel++;
+      alert("Luck increased! 🍀");
+      updateUI();
+    } else alert("Not enough coins");
+  }
+
+  function dailyRoll() {
+    const now = Date.now();
+    if (now - lastDaily > 86400000) {
+      coins += 20;
+      lastDaily = now;
+      localStorage.setItem("daily", now);
+      document.getElementById("dailyText").innerText = "Daily reward claimed!";
+      updateUI();
+    } else {
+      document.getElementById("dailyText").innerText = "Come back tomorrow";
+    }
+  }
+
+  updateUI();
+</script>
+<div class="card">
+  <h3>💾 Save / Load</h3>
+  <button onclick="saveGame()">Save</button>
+  <button onclick="loadGame()">Load</button>
+</div>
+
+<div class="card">
+  <h3>🏆 Achievements</h3>
+  <ul id="achievements"></ul>
+</div>
+
+<script>
+  let pityCounter = 0; // Legendary pity
+let shinyPity = 0;   // Shiny pity
+
+function rollPokemon() {
+  let roll = Math.random() + (luckLevel * 0.02);
+  let pool;
+
+  pityCounter++;
+  shinyPity++;
+
+  // Legendary hard pity
+  if (pityCounter >= 25) {
+    pool = pokemonPool.filter(p => p.rarity === "Legendary");
+    pityCounter = 0;
+  } else if (roll < 0.6) pool = pokemonPool.filter(p => p.rarity === "Common");
+  else if (roll < 0.85) pool = pokemonPool.filter(p => p.rarity === "Rare");
+  else if (roll < 0.95) pool = pokemonPool.filter(p => p.rarity === "Ultra Rare");
+  else pool = pokemonPool.filter(p => p.rarity === "Legendary");
+
+  if (pool.length === 0) pool = pokemonPool;
+
+  const p = pool[Math.floor(Math.random() * pool.length)];
+
+  // Shiny system with pity (1/50 hard pity)
+  let shiny = false;
+  if (shinyPity >= 50) {
+    shiny = true;
+    shinyPity = 0;
+  } else if (Math.random() < 0.02) {
+    shiny = true;
+    shinyPity = 0;
+  }
+
+  document.getElementById("pokemonName").innerHTML = shiny ? `✨ Pokémon #${p.dex}` : `Pokémon #${p.dex}`;
+  document.getElementById("pokemonGen").innerText = `Generation: ${p.gen}`;
+  document.getElementById("rarity").innerText = `Rarity: ${p.rarity}`;
+  document.getElementById("shinyText").innerText = shiny ? "SHINY!" : "";
+
+  const spriteUrl = shiny
+    ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${p.dex}.png`
+    : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${p.dex}.png`;
+
+  document.getElementById("sprite").src = spriteUrl;
+
+  inventory.push({ ...p, shiny });
+  coins += shiny ? 10 : 2;
+
+  updateUI();
+  updateCollection();
+}
+  }
+
+  function saveGame() {
+    localStorage.setItem("save", JSON.stringify({ coins, luckLevel, inventory, pityCounter }));
+    alert("Game Saved 💾");
+  }
+
+  function loadGame() {
+    const data = JSON.parse(localStorage.getItem("save"));
+    if (!data) return alert("No save found");
+    coins = data.coins;
+    luckLevel = data.luckLevel;
+    inventory = data.inventory;
+    pityCounter = data.pityCounter || 0;
+    updateUI();
+    checkAchievements();
+    alert("Game Loaded ✅");
+  }
+
+  function checkAchievements() {
+    const list = document.getElementById("achievements");
+    list.innerHTML = "";
+
+    if (inventory.length >= 1) list.innerHTML += "<li>First Catch 🥇</li>";
+    if (inventory.some(p => p.shiny)) list.innerHTML += "<li>Shiny Hunter ✨</li>";
+    if (inventory.filter(p => p.rarity === 'Legendary').length >= 1)
+      list.innerHTML += "<li>Legend Awakened 🔥</li>";
+  }
+</script>
+</body>
+</html>
